@@ -1,0 +1,721 @@
+import { useState, useEffect, useRef } from "react";
+
+// ==================== DATA ====================
+const GRADES = [1, 2, 3, 4, 5, 6];
+const ROOMS = [1, 2, 3];
+
+const RANK_LEVELS = [
+  {
+    name: "Bronze", color: "#cd7f32",
+    bg: "linear-gradient(135deg, #3d1f00 0%, #5c2e00 50%, #3d1f00 100%)",
+    border: "#cd7f32", glow: "none", effect: null,
+    textColor: "#f5deb3", shine: false, sparkle: false,
+  },
+  {
+    name: "Silver", color: "#c0c0c0",
+    bg: "linear-gradient(135deg, #9e9e9e 0%, #e0e0e0 50%, #9e9e9e 100%)",
+    border: "#c0c0c0", glow: "0 0 10px rgba(192,192,192,0.4)",
+    textColor: "#1a1a2e", shine: false, sparkle: false, effect: null,
+  },
+  {
+    name: "Gold", color: "#ffd700",
+    bg: "linear-gradient(135deg, #b8860b 0%, #ffd700 30%, #ffec8b 50%, #ffd700 70%, #b8860b 100%)",
+    border: "#ffd700", glow: "0 0 20px rgba(255,215,0,0.6)", shine: true, sparkle: false,
+    textColor: "#1a1a00", effect: "gold",
+  },
+  {
+    name: "Platinum", color: "#a8d8ea",
+    bg: "linear-gradient(135deg, #0d1b4b 0%, #1a2f6b 30%, #7eb8d4 60%, #0d1b4b 100%)",
+    border: "#4fc3f7", glow: "0 0 15px rgba(79,195,247,0.5)", shine: false, sparkle: true,
+    textColor: "#e0f7fa", effect: "platinum",
+  },
+  {
+    name: "Diamond", color: "#00bfff",
+    bg: "linear-gradient(135deg, #001a33 0%, #003366 30%, #0066cc 60%, #001a33 100%)",
+    border: "#00e5ff", glow: "0 0 30px rgba(0,229,255,0.7)", shine: true, sparkle: true,
+    textColor: "#e0ffff", effect: "diamond",
+  },
+  {
+    name: "Master", color: "#bf5fff",
+    bg: "linear-gradient(135deg, #1a0033 0%, #2d0066 20%, #4a0080 40%, #1a3300 60%, #ffd700 80%, #1a0033 100%)",
+    border: "#bf5fff", glow: "0 0 30px rgba(191,95,255,0.8)", shine: true, sparkle: true,
+    textColor: "#fff9e6", effect: "master",
+  },
+  {
+    name: "Champion", color: "#ff2020",
+    bg: "linear-gradient(135deg, #1a0000 0%, #3d0000 30%, #660000 50%, #1a0000 80%, #000000 100%)",
+    border: "#ffd700", glow: "0 0 40px rgba(255,32,32,0.8)", shine: true, sparkle: true,
+    textColor: "#fff8dc", effect: "champion",
+  },
+];
+
+const SCORE_LABELS = [
+  { min: 90, label: "ดีมาก", color: "#22c55e" },
+  { min: 75, label: "ดี", color: "#84cc16" },
+  { min: 60, label: "พอใช้", color: "#eab308" },
+  { min: 45, label: "ควรปรับปรุง", color: "#f97316" },
+  { min: 0, label: "แย่มาก", color: "#ef4444" },
+];
+
+function getScoreLabel(score) {
+  return SCORE_LABELS.find((s) => score >= s.min) || SCORE_LABELS[SCORE_LABELS.length - 1];
+}
+
+function initRoomData() {
+  const data = {};
+  GRADES.forEach((g) => {
+    ROOMS.forEach((r) => {
+      const key = `${g}-${r}`;
+      data[key] = {
+        grade: g, room: r,
+        members: 30,
+        teachers: ["ไม่ระบุชื่อครูที่ปรึกษาคนที่ 1", "ไม่ระบุชื่อครูที่ปรึกษาคนที่ 2"],
+        suggestion: "ไม่มีข้อเสนอแนะ",
+        suggestionColor: "green",
+        rankLevel: 0,
+        scores: { clean: 80, behavior: 80, activity: 80, volunteer: 80 },
+      };
+    });
+  });
+  return data;
+}
+
+// ==================== LOGO ====================
+const SchoolLogo = ({ size = 80 }) => (
+  <div style={{ width: size, height: size, display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <img
+      src="https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/PNG_transparency_demonstration_1.png/280px-PNG_transparency_demonstration_1.png"
+      alt="logo"
+      style={{ display: "none" }}
+    />
+    {/* SVG representation of the school logo style */}
+    <svg width={size} height={size} viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="bgGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#1a3a7c" />
+          <stop offset="100%" stopColor="#0d1b4b" />
+        </radialGradient>
+        <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#b8860b" />
+          <stop offset="50%" stopColor="#ffd700" />
+          <stop offset="100%" stopColor="#b8860b" />
+        </linearGradient>
+      </defs>
+      <circle cx="50" cy="48" r="44" fill="url(#bgGrad)" stroke="#4a7fd4" strokeWidth="3" />
+      <circle cx="50" cy="48" r="38" fill="none" stroke="#2a5ab8" strokeWidth="1.5" />
+      {/* Tree trunk */}
+      <rect x="47" y="52" width="6" height="14" fill="url(#goldGrad)" rx="1" />
+      {/* Tree branches */}
+      <ellipse cx="50" cy="44" rx="14" ry="18" fill="url(#goldGrad)" opacity="0.9" />
+      <ellipse cx="50" cy="36" rx="10" ry="14" fill="url(#goldGrad)" />
+      <ellipse cx="50" cy="28" rx="6" ry="10" fill="url(#goldGrad)" />
+      {/* Base */}
+      <rect x="30" y="64" width="40" height="8" fill="#1a3a7c" rx="2" stroke="#4a7fd4" strokeWidth="1" />
+      <text x="50" y="71" textAnchor="middle" fontSize="5" fill="white" fontFamily="serif">สุสสูสํ ลภเต ปญฺญํ</text>
+      {/* Banner */}
+      <rect x="10" y="88" width="80" height="11" fill="#0d1b4b" rx="3" stroke="#4a7fd4" strokeWidth="1.5" />
+      <text x="50" y="96.5" textAnchor="middle" fontSize="6" fill="white" fontWeight="bold" fontFamily="serif">โรงเรียนโนนเทพ</text>
+    </svg>
+  </div>
+);
+
+// ==================== RANK CARD ====================
+const RankCard = ({ rankLevel, score, compact = false }) => {
+  const rank = RANK_LEVELS[rankLevel];
+  const sparkleCount = 12;
+
+  return (
+    <div style={{ position: "relative", borderRadius: compact ? 12 : 20, overflow: "visible", width: "100%" }}>
+      {/* Sparkle effects */}
+      {(rank.sparkle) && Array.from({ length: sparkleCount }).map((_, i) => (
+        <div key={i} style={{
+          position: "absolute",
+          width: compact ? 3 : 5, height: compact ? 3 : 5,
+          borderRadius: "50%",
+          background: rank.color,
+          top: `${Math.random() * 120 - 10}%`,
+          left: `${Math.random() * 120 - 10}%`,
+          animation: `sparkle ${1 + Math.random() * 2}s ${Math.random() * 2}s infinite`,
+          zIndex: 10,
+          boxShadow: `0 0 6px ${rank.color}`,
+          pointerEvents: "none",
+        }} />
+      ))}
+      <div style={{
+        background: rank.bg,
+        border: `${compact ? 2 : 3}px solid ${rank.border}`,
+        borderRadius: compact ? 12 : 20,
+        padding: compact ? "12px 16px" : "24px 32px",
+        boxShadow: rank.glow ? `${rank.glow}, inset 0 1px 0 rgba(255,255,255,0.1)` : "0 4px 20px rgba(0,0,0,0.5)",
+        position: "relative",
+        overflow: "hidden",
+        animation: rank.shine ? "cardShine 3s ease-in-out infinite" : "none",
+      }}>
+        {/* Shine overlay */}
+        {rank.shine && (
+          <div style={{
+            position: "absolute", top: 0, left: "-100%", width: "60%", height: "100%",
+            background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent)",
+            animation: "shineMove 3s ease-in-out infinite",
+            pointerEvents: "none",
+          }} />
+        )}
+        <div style={{ textAlign: "center", color: rank.textColor, position: "relative", zIndex: 2 }}>
+          <div style={{
+            fontSize: compact ? 11 : 14, fontWeight: 700, letterSpacing: 2,
+            color: rank.color, textTransform: "uppercase", marginBottom: 4,
+            textShadow: rank.glow ? `0 0 10px ${rank.color}` : "none",
+            fontFamily: "'Kanit', sans-serif",
+          }}>
+            ⬥ {rank.name} ⬥
+          </div>
+          <div style={{
+            fontSize: compact ? 28 : 48, fontWeight: 900,
+            color: rank.textColor,
+            textShadow: rank.glow ? `0 0 20px ${rank.color}` : "none",
+            lineHeight: 1, fontFamily: "'Kanit', sans-serif",
+          }}>
+            {score}%
+          </div>
+          <div style={{ fontSize: compact ? 10 : 12, opacity: 0.8, marginTop: 4, fontFamily: "'Kanit', sans-serif" }}>
+            คะแนนรวม
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ==================== MAIN APP ====================
+export default function App() {
+  const [page, setPage] = useState("login"); // login | studentSelect | room | adminLogin | admin
+  const [selectedRoom, setSelectedRoom] = useState(null);
+  const [roomData, setRoomData] = useState(initRoomData());
+  const [adminPass, setAdminPass] = useState("");
+  const [adminError, setAdminError] = useState("");
+  const [editingRoom, setEditingRoom] = useState(null);
+  const [notification, setNotification] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiMessage, setAiMessage] = useState("");
+  const [rewardModal, setRewardModal] = useState(false);
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  useEffect(() => {
+    const t = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const showNotification = (msg) => {
+    setNotification(msg);
+    setTimeout(() => setNotification(""), 3000);
+  };
+
+  const handleAdminLogin = () => {
+    if (adminPass === "admin1234") {
+      setPage("admin");
+      setAdminPass("");
+      setAdminError("");
+    } else {
+      setAdminError("รหัสผ่านไม่ถูกต้อง");
+    }
+  };
+
+  const updateRoom = (key, updates) => {
+    setRoomData((prev) => ({ ...prev, [key]: { ...prev[key], ...updates } }));
+  };
+
+  const getAvgScore = (scores) => {
+    const vals = Object.values(scores);
+    return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+  };
+
+  // AI suggestion
+  const getAISuggestion = async (roomKey) => {
+    setAiLoading(true);
+    const rd = roomData[roomKey];
+    const avg = getAvgScore(rd.scores);
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514",
+          max_tokens: 200,
+          messages: [{
+            role: "user",
+            content: `ห้องเรียน ม.${rd.grade}/${rd.room} มีคะแนนรวม ${avg}% 
+คะแนนความสะอาด: ${rd.scores.clean}%
+คะแนนความประพฤติ: ${rd.scores.behavior}%
+คะแนนกิจกรรม: ${rd.scores.activity}%
+คะแนนจิตอาสา: ${rd.scores.volunteer}%
+กรุณาให้คำแนะนำสั้นๆ เป็นภาษาไทย ไม่เกิน 50 คำ`
+          }]
+        })
+      });
+      const data = await res.json();
+      const text = data.content?.[0]?.text || "ไม่สามารถรับคำแนะนำได้";
+      setAiMessage(text);
+    } catch {
+      setAiMessage("ไม่สามารถเชื่อมต่อ AI ได้");
+    }
+    setAiLoading(false);
+  };
+
+  // ===== RENDER =====
+  return (
+    <div style={{ minHeight: "100vh", background: "#050d1f", fontFamily: "'Kanit', 'Sarabun', sans-serif", color: "white", position: "relative", overflowX: "hidden" }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700;900&family=Sarabun:wght@300;400;700&display=swap');
+        @keyframes sparkle { 0%,100%{opacity:0;transform:scale(0)} 50%{opacity:1;transform:scale(1)} }
+        @keyframes shineMove { 0%{left:-100%} 100%{left:200%} }
+        @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+        @keyframes bgMove { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+        @keyframes starTwinkle { 0%,100%{opacity:0.3} 50%{opacity:1} }
+        * { box-sizing:border-box; margin:0; padding:0; }
+        ::-webkit-scrollbar { width:6px; } ::-webkit-scrollbar-track { background:#0d1b4b; } ::-webkit-scrollbar-thumb { background:#4a7fd4; border-radius:3px; }
+        input, select, textarea { font-family: 'Kanit', sans-serif; }
+        button { cursor:pointer; font-family: 'Kanit', sans-serif; transition: all 0.2s; }
+        button:hover { filter: brightness(1.15); transform: translateY(-1px); }
+        button:active { transform: translateY(0); }
+      `}</style>
+
+      {/* Background stars */}
+      <div style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none" }}>
+        {Array.from({ length: 60 }).map((_, i) => (
+          <div key={i} style={{
+            position: "absolute",
+            width: Math.random() * 2 + 1, height: Math.random() * 2 + 1,
+            borderRadius: "50%", background: "white",
+            top: `${Math.random() * 100}%`, left: `${Math.random() * 100}%`,
+            animation: `starTwinkle ${2 + Math.random() * 4}s ${Math.random() * 4}s infinite`,
+          }} />
+        ))}
+      </div>
+
+      {/* Notification */}
+      {notification && (
+        <div style={{
+          position: "fixed", top: 20, left: "50%", transform: "translateX(-50%)",
+          background: "#22c55e", color: "white", padding: "10px 24px", borderRadius: 8,
+          fontWeight: 700, zIndex: 9999, animation: "fadeIn 0.3s ease",
+          boxShadow: "0 4px 20px rgba(34,197,94,0.5)",
+        }}>{notification}</div>
+      )}
+
+      {/* ===== LOGIN PAGE ===== */}
+      {page === "login" && (
+        <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 20, position: "relative", zIndex: 1 }}>
+          {/* Header */}
+          <div style={{ textAlign: "center", marginBottom: 40, animation: "fadeIn 0.8s ease" }}>
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
+              <div style={{ animation: "float 3s ease-in-out infinite" }}>
+                <SchoolLogo size={120} />
+              </div>
+            </div>
+            <h1 style={{
+              fontSize: 28, fontWeight: 900, color: "white",
+              textShadow: "0 0 20px rgba(74,127,212,0.8)",
+              background: "linear-gradient(135deg, #4a7fd4, #7eb8d4, #ffd700)",
+              WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
+            }}>โรงเรียนโนนเทพ</h1>
+            <p style={{ color: "#7eb8d4", fontSize: 14, marginTop: 4 }}>ระบบบอร์ดห้องเรียน</p>
+            <p style={{ color: "#4a5568", fontSize: 12, marginTop: 2 }}>สุสสูสํ ลภเต ปญฺญํ</p>
+          </div>
+
+          {/* Student login - room selection */}
+          <div style={{
+            background: "rgba(13,27,75,0.8)", border: "1px solid rgba(74,127,212,0.4)",
+            borderRadius: 20, padding: 32, width: "100%", maxWidth: 520,
+            backdropFilter: "blur(20px)", animation: "fadeIn 1s ease",
+          }}>
+            <h2 style={{ textAlign: "center", fontSize: 18, fontWeight: 700, color: "#7eb8d4", marginBottom: 8 }}>
+              🏫 เข้าสู่ระบบนักเรียน
+            </h2>
+            <p style={{ textAlign: "center", fontSize: 13, color: "#4a5568", marginBottom: 24 }}>เลือกห้องเรียนของคุณ</p>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 28 }}>
+              {GRADES.map((g) =>
+                ROOMS.map((r) => {
+                  const key = `${g}-${r}`;
+                  const rd = roomData[key];
+                  const avg = getAvgScore(rd.scores);
+                  const rank = RANK_LEVELS[rd.rankLevel];
+                  return (
+                    <button key={key} onClick={() => { setSelectedRoom(key); setPage("room"); }}
+                      style={{
+                        background: "linear-gradient(135deg, rgba(13,27,75,0.9), rgba(26,50,120,0.9))",
+                        border: `1px solid ${rank.border}`,
+                        borderRadius: 10, padding: "10px 6px", color: "white",
+                        fontSize: 11, fontWeight: 600, lineHeight: 1.4,
+                        boxShadow: `0 2px 10px rgba(0,0,0,0.3)`,
+                      }}>
+                      <div style={{ fontSize: 16, marginBottom: 3 }}>📚</div>
+                      <div>ม.{g}/{r}</div>
+                      <div style={{ color: rank.color, fontSize: 10, marginTop: 2 }}>{rank.name}</div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Admin login */}
+            <div style={{ borderTop: "1px solid rgba(74,127,212,0.3)", paddingTop: 20 }}>
+              <p style={{ textAlign: "center", fontSize: 12, color: "#4a5568", marginBottom: 12 }}>👤 เข้าสู่ระบบผู้ดูแล</p>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  type="password" placeholder="รหัสผ่าน Admin"
+                  value={adminPass} onChange={(e) => setAdminPass(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleAdminLogin()}
+                  style={{
+                    flex: 1, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(74,127,212,0.4)",
+                    borderRadius: 8, padding: "10px 14px", color: "white", fontSize: 14,
+                  }}
+                />
+                <button onClick={handleAdminLogin} style={{
+                  background: "linear-gradient(135deg, #1a3a7c, #4a7fd4)", border: "none",
+                  borderRadius: 8, padding: "10px 18px", color: "white", fontWeight: 700, fontSize: 14,
+                }}>เข้าสู่ระบบ</button>
+              </div>
+              {adminError && <p style={{ color: "#ef4444", fontSize: 12, textAlign: "center", marginTop: 8 }}>{adminError}</p>}
+            </div>
+          </div>
+
+          <div style={{ marginTop: 20, color: "#2d3748", fontSize: 11 }}>
+            {currentTime.toLocaleString("th-TH")}
+          </div>
+        </div>
+      )}
+
+      {/* ===== ROOM PAGE ===== */}
+      {page === "room" && selectedRoom && (() => {
+        const rd = roomData[selectedRoom];
+        const avg = getAvgScore(rd.scores);
+        const rank = RANK_LEVELS[rd.rankLevel];
+        const scoreKeys = [
+          { key: "clean", label: "คะแนนความสะอาด", icon: "🧹", pct: "25%" },
+          { key: "behavior", label: "คะแนนความประพฤติ", icon: "🎖️", pct: "25%" },
+          { key: "activity", label: "คะแนนกิจกรรม", icon: "🎪", pct: "25%" },
+          { key: "volunteer", label: "คะแนนจิตอาสา", icon: "💚", pct: "25%" },
+        ];
+        return (
+          <div style={{ minHeight: "100vh", padding: "20px 16px 40px", position: "relative", zIndex: 1 }}>
+            {/* Header */}
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20, animation: "fadeIn 0.5s ease" }}>
+              <button onClick={() => setPage("login")} style={{
+                background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.2)",
+                borderRadius: 8, padding: "6px 12px", color: "white", fontSize: 13,
+              }}>← กลับ</button>
+              <div style={{ flex: 1 }}>
+                <h1 style={{ fontSize: 18, fontWeight: 900, color: "white" }}>
+                  มัธยมศึกษาปีที่ {rd.grade}/{rd.room}
+                </h1>
+              </div>
+              <SchoolLogo size={50} />
+            </div>
+
+            {/* Main Rank Card */}
+            <div style={{ marginBottom: 20, animation: "fadeIn 0.7s ease" }}>
+              <div style={{
+                background: rank.bg,
+                border: `3px solid ${rank.border}`,
+                borderRadius: 20, padding: "24px 20px",
+                boxShadow: rank.glow ? `${rank.glow}, 0 8px 40px rgba(0,0,0,0.6)` : "0 8px 40px rgba(0,0,0,0.6)",
+                position: "relative", overflow: "hidden",
+                animation: rank.shine ? "cardShine 3s ease-in-out infinite" : "none",
+              }}>
+                {rank.shine && (
+                  <div style={{
+                    position: "absolute", top: 0, left: "-100%", width: "60%", height: "100%",
+                    background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent)",
+                    animation: "shineMove 3s ease-in-out infinite", pointerEvents: "none",
+                  }} />
+                )}
+                {rank.sparkle && Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} style={{
+                    position: "absolute", width: 4, height: 4, borderRadius: "50%",
+                    background: rank.color, top: `${10 + i * 12}%`, left: `${5 + i * 12}%`,
+                    animation: `sparkle ${1.5 + i * 0.3}s ${i * 0.2}s infinite`,
+                    boxShadow: `0 0 8px ${rank.color}`,
+                  }} />
+                ))}
+
+                <div style={{ textAlign: "center", color: rank.textColor, position: "relative", zIndex: 2 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 3, color: rank.color, marginBottom: 6, textShadow: rank.glow ? `0 0 10px ${rank.color}` : "none" }}>
+                    ⬥ {rank.name.toUpperCase()} ⬥
+                  </div>
+                  <div style={{ fontSize: 60, fontWeight: 900, lineHeight: 1, color: rank.textColor, textShadow: rank.glow ? `0 0 30px ${rank.color}` : "none" }}>
+                    {avg}%
+                  </div>
+                  <div style={{ fontSize: 13, opacity: 0.8, marginTop: 4 }}>คะแนนรวมห้องเรียน</div>
+
+                  <div style={{ display: "flex", justifyContent: "center", gap: 32, marginTop: 16, paddingTop: 16, borderTop: `1px solid rgba(255,255,255,0.15)` }}>
+                    <div style={{ textAlign: "center" }}>
+                      <div style={{ fontSize: 22, fontWeight: 700 }}>{rd.members}</div>
+                      <div style={{ fontSize: 11, opacity: 0.7 }}>👥 สมาชิก</div>
+                    </div>
+                    <div style={{ textAlign: "center" }}>
+                      <div style={{ fontSize: 13, fontWeight: 600 }}>{rd.teachers[0]}</div>
+                      <div style={{ fontSize: 13, fontWeight: 600 }}>{rd.teachers[1]}</div>
+                      <div style={{ fontSize: 11, opacity: 0.7 }}>👩‍🏫 ครูที่ปรึกษา</div>
+                    </div>
+                  </div>
+
+                  {/* Suggestion */}
+                  <div style={{
+                    marginTop: 14, padding: "8px 16px", borderRadius: 8,
+                    background: "rgba(0,0,0,0.2)",
+                    border: `1px solid ${rd.suggestionColor === "green" ? "#22c55e" : "#ef4444"}`,
+                    color: rd.suggestionColor === "green" ? "#86efac" : "#fca5a5",
+                    fontSize: 13, fontWeight: 500,
+                  }}>
+                    💬 {rd.suggestion}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Reward button */}
+            <button onClick={() => setRewardModal(true)} style={{
+              width: "100%", background: "linear-gradient(135deg, #b8860b, #ffd700, #b8860b)",
+              border: "none", borderRadius: 12, padding: "12px", color: "#1a1a00",
+              fontWeight: 900, fontSize: 16, marginBottom: 20,
+              boxShadow: "0 4px 20px rgba(255,215,0,0.4)",
+            }}>🏆 รางวัลและความสำเร็จ</button>
+
+            {/* Sub-score boards */}
+            <h3 style={{ fontSize: 15, fontWeight: 700, color: "#7eb8d4", marginBottom: 12 }}>📊 บอร์ดคะแนนย่อย</h3>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 20 }}>
+              {scoreKeys.map(({ key, label, icon, pct }) => {
+                const val = rd.scores[key];
+                const sl = getScoreLabel(val);
+                return (
+                  <div key={key} style={{
+                    background: "rgba(13,27,75,0.8)", border: "1px solid rgba(74,127,212,0.3)",
+                    borderRadius: 14, padding: 16, animation: "fadeIn 0.8s ease",
+                  }}>
+                    <div style={{ fontSize: 22, marginBottom: 4 }}>{icon}</div>
+                    <div style={{ fontSize: 12, color: "#7eb8d4", fontWeight: 600, marginBottom: 6 }}>{label} ({pct})</div>
+                    <div style={{ fontSize: 30, fontWeight: 900, color: "white", lineHeight: 1 }}>{val}%</div>
+                    <div style={{
+                      display: "inline-block", marginTop: 6, padding: "2px 10px",
+                      borderRadius: 6, background: sl.color + "22", border: `1px solid ${sl.color}`,
+                      color: sl.color, fontSize: 12, fontWeight: 700,
+                    }}>{sl.label}</div>
+                    {/* Progress bar */}
+                    <div style={{ marginTop: 8, height: 4, background: "rgba(255,255,255,0.1)", borderRadius: 2 }}>
+                      <div style={{ height: "100%", width: `${val}%`, background: sl.color, borderRadius: 2, transition: "width 1s ease" }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={{ textAlign: "center", fontSize: 11, color: "#4a5568", padding: "10px", background: "rgba(0,0,0,0.3)", borderRadius: 8 }}>
+              ⏰ คะแนนจะถูกบันทึกอัพเดตเวลา 22:00 ในแต่ละวัน
+            </div>
+
+            {/* AI section */}
+            <div style={{ marginTop: 16, background: "rgba(13,27,75,0.8)", border: "1px solid rgba(74,127,212,0.3)", borderRadius: 14, padding: 16 }}>
+              <h4 style={{ fontSize: 14, color: "#7eb8d4", marginBottom: 10 }}>🤖 AI ผู้ช่วยแนะนำ</h4>
+              <button onClick={() => getAISuggestion(selectedRoom)} disabled={aiLoading} style={{
+                background: "linear-gradient(135deg, #1a3a7c, #4a7fd4)", border: "none",
+                borderRadius: 8, padding: "8px 16px", color: "white", fontWeight: 700, fontSize: 13,
+                opacity: aiLoading ? 0.6 : 1, marginBottom: 10,
+              }}>
+                {aiLoading ? "⏳ กำลังวิเคราะห์..." : "✨ ขอคำแนะนำจาก AI"}
+              </button>
+              {aiMessage && (
+                <div style={{ background: "rgba(74,127,212,0.1)", border: "1px solid rgba(74,127,212,0.3)", borderRadius: 8, padding: 12, fontSize: 13, lineHeight: 1.6, color: "#c8d9f5" }}>
+                  {aiMessage}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ===== ADMIN PAGE ===== */}
+      {page === "admin" && (
+        <div style={{ minHeight: "100vh", padding: "20px 16px 60px", position: "relative", zIndex: 1 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24 }}>
+            <button onClick={() => setPage("login")} style={{ background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 8, padding: "6px 12px", color: "white", fontSize: 13 }}>← ออกจากระบบ</button>
+            <div style={{ flex: 1 }}>
+              <h1 style={{ fontSize: 18, fontWeight: 900, color: "#ffd700" }}>⚙️ แผงควบคุม Admin</h1>
+              <p style={{ fontSize: 12, color: "#7eb8d4" }}>จัดการข้อมูลห้องเรียนทั้งหมด</p>
+            </div>
+            <SchoolLogo size={50} />
+          </div>
+
+          {/* Room grid */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+            {GRADES.map((g) =>
+              ROOMS.map((r) => {
+                const key = `${g}-${r}`;
+                const rd = roomData[key];
+                const avg = getAvgScore(rd.scores);
+                const rank = RANK_LEVELS[rd.rankLevel];
+                return (
+                  <button key={key} onClick={() => setEditingRoom(key)} style={{
+                    background: "rgba(13,27,75,0.8)", border: `1px solid ${rank.border}`,
+                    borderRadius: 10, padding: 12, color: "white", textAlign: "center",
+                    boxShadow: `0 2px 10px rgba(0,0,0,0.3)`,
+                  }}>
+                    <div style={{ fontWeight: 700, fontSize: 13 }}>ม.{g}/{r}</div>
+                    <div style={{ fontSize: 20, fontWeight: 900, color: rank.color, margin: "4px 0" }}>{avg}%</div>
+                    <div style={{ fontSize: 10, color: rank.color }}>{rank.name}</div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          {/* Edit modal */}
+          {editingRoom && (() => {
+            const rd = roomData[editingRoom];
+            const avg = getAvgScore(rd.scores);
+            return (
+              <div style={{
+                position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", zIndex: 100,
+                display: "flex", alignItems: "flex-start", justifyContent: "center",
+                padding: "20px 16px", overflowY: "auto",
+              }}>
+                <div style={{
+                  background: "#0d1b4b", border: "1px solid rgba(74,127,212,0.5)",
+                  borderRadius: 20, padding: 24, width: "100%", maxWidth: 480,
+                  boxShadow: "0 20px 60px rgba(0,0,0,0.8)",
+                }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+                    <h2 style={{ fontSize: 18, fontWeight: 900, color: "#ffd700" }}>แก้ไข ม.{rd.grade}/{rd.room}</h2>
+                    <button onClick={() => setEditingRoom(null)} style={{ background: "rgba(239,68,68,0.2)", border: "1px solid #ef4444", borderRadius: 6, padding: "4px 10px", color: "#ef4444" }}>✕ ปิด</button>
+                  </div>
+
+                  {/* Rank card preview */}
+                  <div style={{ marginBottom: 16 }}>
+                    <RankCard rankLevel={rd.rankLevel} score={avg} compact />
+                  </div>
+
+                  {/* Rank level selector */}
+                  <div style={{ marginBottom: 16 }}>
+                    <label style={{ fontSize: 13, color: "#7eb8d4", display: "block", marginBottom: 8 }}>🏅 ระดับแรงค์</label>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      {RANK_LEVELS.map((rl, i) => (
+                        <button key={i} onClick={() => { updateRoom(editingRoom, { rankLevel: i }); showNotification(`เปลี่ยนระดับเป็น ${rl.name}`); }}
+                          style={{
+                            padding: "5px 10px", borderRadius: 6, fontSize: 12, fontWeight: 700,
+                            border: `2px solid ${rl.border}`, color: rd.rankLevel === i ? "#000" : rl.color,
+                            background: rd.rankLevel === i ? rl.border : "transparent",
+                          }}>{rl.name}</button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Members */}
+                  <div style={{ marginBottom: 14 }}>
+                    <label style={{ fontSize: 13, color: "#7eb8d4", display: "block", marginBottom: 6 }}>👥 จำนวนสมาชิก</label>
+                    <input type="number" value={rd.members} onChange={(e) => updateRoom(editingRoom, { members: parseInt(e.target.value) || 0 })}
+                      style={{ width: "100%", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(74,127,212,0.4)", borderRadius: 8, padding: "8px 12px", color: "white", fontSize: 14 }} />
+                  </div>
+
+                  {/* Teachers */}
+                  {[0, 1].map((ti) => (
+                    <div key={ti} style={{ marginBottom: 14 }}>
+                      <label style={{ fontSize: 13, color: "#7eb8d4", display: "block", marginBottom: 6 }}>👩‍🏫 ครูที่ปรึกษาคนที่ {ti + 1}</label>
+                      <input type="text" value={rd.teachers[ti]}
+                        onChange={(e) => {
+                          const t = [...rd.teachers]; t[ti] = e.target.value;
+                          updateRoom(editingRoom, { teachers: t });
+                        }}
+                        style={{ width: "100%", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(74,127,212,0.4)", borderRadius: 8, padding: "8px 12px", color: "white", fontSize: 14 }} />
+                    </div>
+                  ))}
+
+                  {/* Suggestion */}
+                  <div style={{ marginBottom: 14 }}>
+                    <label style={{ fontSize: 13, color: "#7eb8d4", display: "block", marginBottom: 6 }}>💬 ข้อความเสนอแนะ</label>
+                    <textarea value={rd.suggestion} rows={3}
+                      onChange={(e) => updateRoom(editingRoom, { suggestion: e.target.value })}
+                      style={{ width: "100%", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(74,127,212,0.4)", borderRadius: 8, padding: "8px 12px", color: "white", fontSize: 14, resize: "vertical" }} />
+                    <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
+                      <button onClick={() => updateRoom(editingRoom, { suggestionColor: "green" })}
+                        style={{ flex: 1, background: rd.suggestionColor === "green" ? "#22c55e" : "rgba(34,197,94,0.2)", border: "1px solid #22c55e", borderRadius: 6, padding: 6, color: "white", fontSize: 12, fontWeight: 700 }}>🟢 สีเขียว</button>
+                      <button onClick={() => updateRoom(editingRoom, { suggestionColor: "red" })}
+                        style={{ flex: 1, background: rd.suggestionColor === "red" ? "#ef4444" : "rgba(239,68,68,0.2)", border: "1px solid #ef4444", borderRadius: 6, padding: 6, color: "white", fontSize: 12, fontWeight: 700 }}>🔴 สีแดง</button>
+                    </div>
+                  </div>
+
+                  {/* Scores */}
+                  <div style={{ marginBottom: 16 }}>
+                    <label style={{ fontSize: 13, color: "#7eb8d4", display: "block", marginBottom: 8 }}>📊 แก้ไขคะแนน</label>
+                    {[
+                      { key: "clean", label: "ความสะอาด 🧹" },
+                      { key: "behavior", label: "ความประพฤติ 🎖️" },
+                      { key: "activity", label: "กิจกรรม 🎪" },
+                      { key: "volunteer", label: "จิตอาสา 💚" },
+                    ].map(({ key, label }) => (
+                      <div key={key} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                        <label style={{ fontSize: 12, color: "#c8d9f5", width: 130, flexShrink: 0 }}>{label}</label>
+                        <input type="range" min={0} max={100} value={rd.scores[key]}
+                          onChange={(e) => updateRoom(editingRoom, { scores: { ...rd.scores, [key]: parseInt(e.target.value) } })}
+                          style={{ flex: 1 }} />
+                        <span style={{ fontSize: 13, fontWeight: 700, color: "white", width: 40, textAlign: "right" }}>{rd.scores[key]}%</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <button onClick={() => { setEditingRoom(null); showNotification("บันทึกข้อมูลสำเร็จ ✓"); }} style={{
+                    width: "100%", background: "linear-gradient(135deg, #1a3a7c, #4a7fd4)", border: "none",
+                    borderRadius: 10, padding: 14, color: "white", fontWeight: 900, fontSize: 16,
+                  }}>💾 บันทึกการแก้ไข</button>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {/* Reward Modal */}
+      {rewardModal && selectedRoom && (
+        <div style={{
+          position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", zIndex: 200,
+          display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
+        }}>
+          <div style={{
+            background: "linear-gradient(135deg, #1a1a00, #3d3000)", border: "3px solid #ffd700",
+            borderRadius: 20, padding: 32, width: "100%", maxWidth: 400, textAlign: "center",
+            boxShadow: "0 0 60px rgba(255,215,0,0.3)",
+          }}>
+            <div style={{ fontSize: 64, marginBottom: 16 }}>🏆</div>
+            <h2 style={{ fontSize: 22, fontWeight: 900, color: "#ffd700", marginBottom: 8 }}>รางวัลและความสำเร็จ</h2>
+            <p style={{ fontSize: 14, color: "#c8d9f5", marginBottom: 20 }}>ม.{roomData[selectedRoom].grade}/{roomData[selectedRoom].room}</p>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 20 }}>
+              {[
+                { icon: "⭐", label: "คะแนนยอดเยี่ยม", cond: getAvgScore(roomData[selectedRoom].scores) >= 90 },
+                { icon: "💎", label: "นักกิจกรรม", cond: roomData[selectedRoom].scores.activity >= 80 },
+                { icon: "🌱", label: "จิตอาสา", cond: roomData[selectedRoom].scores.volunteer >= 80 },
+                { icon: "✨", label: "ห้องสะอาด", cond: roomData[selectedRoom].scores.clean >= 80 },
+              ].map(({ icon, label, cond }) => (
+                <div key={label} style={{
+                  padding: 12, borderRadius: 10, fontSize: 13,
+                  background: cond ? "rgba(255,215,0,0.15)" : "rgba(255,255,255,0.05)",
+                  border: `1px solid ${cond ? "#ffd700" : "rgba(255,255,255,0.1)"}`,
+                  color: cond ? "#ffd700" : "#4a5568",
+                  opacity: cond ? 1 : 0.5,
+                }}>
+                  <div style={{ fontSize: 28 }}>{icon}</div>
+                  <div style={{ fontWeight: 600, marginTop: 4 }}>{label}</div>
+                  {cond && <div style={{ fontSize: 10, color: "#86efac", marginTop: 2 }}>✓ สำเร็จ</div>}
+                </div>
+              ))}
+            </div>
+            <button onClick={() => setRewardModal(false)} style={{
+              background: "linear-gradient(135deg, #b8860b, #ffd700)", border: "none",
+              borderRadius: 10, padding: "12px 32px", color: "#1a1a00", fontWeight: 900, fontSize: 15,
+            }}>ปิด</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
